@@ -1,0 +1,63 @@
+import "dotenv/config";
+
+function num(name: string, fallback: number): number {
+  const v = process.env[name];
+  if (v === undefined || v === "") return fallback;
+  const n = Number(v);
+  if (!Number.isFinite(n)) throw new Error(`Config ${name} must be a number, got "${v}"`);
+  return n;
+}
+
+function str<T extends string>(name: string, fallback: T): T {
+  return ((process.env[name] ?? "") || fallback) as T;
+}
+
+export const config = {
+  // --- mode ---
+  tradeMode: str<"paper" | "live">("TRADE_MODE", "paper"),
+  dataSource: str<"live" | "mock">("DATA_SOURCE", "live"),
+  orchestrator: str<"llm" | "rules">("ORCHESTRATOR", "llm"),
+  cycleSeconds: num("CYCLE_SECONDS", 60),
+
+  // --- models ---
+  orchestratorModel: str("ORCHESTRATOR_MODEL", "claude-opus-5-5"),
+  workerModel: str("WORKER_MODEL", "claude-opus-5-5"),
+  orchestratorEffort: str<"low" | "medium" | "high" | "xhigh" | "max">("ORCHESTRATOR_EFFORT", "high"),
+  workerEffort: str<"low" | "medium" | "high" | "xhigh" | "max">("WORKER_EFFORT", "low"),
+  maxToolIterations: num("MAX_TOOL_ITERATIONS", 15),
+
+  // --- paper account ---
+  startingSol: num("STARTING_SOL", 10),
+  solPriceUsdFallback: num("SOL_PRICE_USD", 200),
+
+  // --- hard risk limits (enforced in code; the LLM cannot override) ---
+  maxPositionSol: num("MAX_POSITION_SOL", 0.5),
+  maxOpenPositions: num("MAX_OPEN_POSITIONS", 5),
+  maxPortfolioExposurePct: num("MAX_EXPOSURE_PCT", 50),
+  dailyLossLimitPct: num("DAILY_LOSS_LIMIT_PCT", 15),
+  stopLossPct: num("STOP_LOSS_PCT", 25),
+  takeProfitPct: num("TAKE_PROFIT_PCT", 100),
+  trailingStopPct: num("TRAILING_STOP_PCT", 30),
+  maxHoldMinutes: num("MAX_HOLD_MINUTES", 240),
+  slippageBps: num("SLIPPAGE_BPS", 300),
+  maxPriceImpactPct: num("MAX_PRICE_IMPACT_PCT", 3),
+
+  // --- safety filters for candidates ---
+  minLiquidityUsd: num("MIN_LIQUIDITY_USD", 20_000),
+  minVolume1hUsd: num("MIN_VOLUME_1H_USD", 10_000),
+  minPairAgeMinutes: num("MIN_PAIR_AGE_MINUTES", 15),
+  maxPairAgeHours: num("MAX_PAIR_AGE_HOURS", 72),
+  maxRugScore: num("MAX_RUG_SCORE", 1000), // RugCheck raw score: lower is safer
+  maxCandidates: num("MAX_CANDIDATES", 8),
+
+  // --- endpoints ---
+  dexscreenerBase: str("DEXSCREENER_BASE", "https://api.dexscreener.com"),
+  rugcheckBase: str("RUGCHECK_BASE", "https://api.rugcheck.xyz"),
+  jupiterBase: str("JUPITER_BASE", "https://lite-api.jup.ag"),
+
+  stateFile: str("STATE_FILE", "data/state.json"),
+  journalFile: str("JOURNAL_FILE", "data/journal.jsonl"),
+};
+
+export const SOL_MINT = "So11111111111111111111111111111111111111112";
+export const LAMPORTS_PER_SOL = 1_000_000_000;
