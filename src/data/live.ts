@@ -101,7 +101,8 @@ export class LiveMarketData implements MarketData {
       `${config.jupiterBase}/swap/v1/quote?inputMint=${inputMint}&outputMint=${outputMint}` +
         `&amount=${amount}&slippageBps=${config.slippageBps}`,
     );
-    return { inAmount: q.inAmount, outAmount: q.outAmount, priceImpactPct: Number(q.priceImpactPct) * 100 };
+    // Jupiter's priceImpactPct is already a percentage ("0.0244" = 0.0244%).
+    return { inAmount: q.inAmount, outAmount: q.outAmount, priceImpactPct: Number(q.priceImpactPct) };
   }
 
   async solPriceUsd(): Promise<number> {
