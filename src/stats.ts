@@ -1,0 +1,35 @@
+import { config } from "./config.js";
+import { LiveMarketData } from "./data/live.js";
+import { MockMarketData } from "./data/mock.js";
+import { Portfolio } from "./portfolio.js";
+
+/** Performance summary of the paper account: `npm run stats`. */
+const market = config.dataSource === "mock" ? new MockMarketData() : new LiveMarketData();
+const p = new Portfolio(market);
+const trades = p.state.trades;
+const sells = trades.filter((t) => t.side === "sell");
+const realized = sells.reduce((a, t) => a + (t.pnlSol ?? 0), 0);
+const wins = sells.filter((t) => (t.pnlSol ?? 0) > 0);
+const losses = sells.filter((t) => (t.pnlSol ?? 0) <= 0);
+const equity = await p.equitySol().catch(() => NaN);
+const f = (n: number) => (n >= 0 ? "+" : "") + n.toFixed(4);
+
+console.log(`Paper account (started with ${config.startingSol} SOL)`);
+console.log(`  equity now        ${Number.isNaN(equity) ? "unavailable (no market data)" : equity.toFixed(4) + " SOL (" + f(((equity - config.startingSol) / config.startingSol) * 100).slice(0, -2) + "%)"}`);
+console.log(`  cash              ${p.state.solBalance.toFixed(4)} SOL`);
+console.log(`  open positions    ${p.openPositions().length}`);
+console.log(`  buys / sells      ${trades.length - sells.length} / ${sells.length}`);
+console.log(`  realized P&L      ${f(realized)} SOL`);
+if (sells.length) {
+  const avg = (xs: typeof sells) => (xs.length ? xs.reduce((a, t) => a + (t.pnlSol ?? 0), 0) / xs.length : 0);
+  console.log(`  win rate          ${((wins.length / sells.length) * 100).toFixed(0)}% (${wins.length}W / ${losses.length}L)`);
+  console.log(`  avg win / loss    ${f(avg(wins))} / ${f(avg(losses))} SOL`);
+  const exitReasons = new Map<string, number>();
+  for (const t of sells) {
+    const k = t.reason.replace(/\s*\(.*$/, "");
+    exitReasons.set(k, (exitReasons.get(k) ?? 0) + 1);
+  }
+  console.log(`  exits by reason:`);
+  for (const [k, n] of [...exitReasons].sort((a, b) => b[1] - a[1])) console.log(`    ${n}x ${k}`);
+}
+console.log(`(trades kept in state: last ${trades.length}; full history in ${config.journalFile})`);

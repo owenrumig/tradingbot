@@ -16,10 +16,14 @@ export const config = {
   // --- mode ---
   tradeMode: str<"paper" | "live">("TRADE_MODE", "paper"),
   dataSource: str<"live" | "mock">("DATA_SOURCE", "live"),
-  orchestrator: str<"llm" | "rules">("ORCHESTRATOR", "llm"),
+  orchestrator: str<"llm" | "rules">("ORCHESTRATOR", "rules"),
   cycleSeconds: num("CYCLE_SECONDS", 60),
 
-  // --- models ---
+  // --- rules orchestrator (free, no API) ---
+  rulesMinScore: num("RULES_MIN_SCORE", 60),
+  rulesMaxBuysPerCycle: num("RULES_MAX_BUYS_PER_CYCLE", 2),
+
+  // --- models (only used when ORCHESTRATOR=llm; needs a paid Claude API account) ---
   orchestratorModel: str("ORCHESTRATOR_MODEL", "claude-opus-5-5"),
   workerModel: str("WORKER_MODEL", "claude-opus-5-5"),
   orchestratorEffort: str<"low" | "medium" | "high" | "xhigh" | "max">("ORCHESTRATOR_EFFORT", "high"),

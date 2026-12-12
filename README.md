@@ -1,6 +1,6 @@
 # memebot: orchestrator-model memecoin trading bot (Solana)
 
-A Claude **orchestrator** runs each trading cycle and hands work to specialist **workers**. Hard risk rules are enforced in code, so the LLM can't override them.
+An **orchestrator** runs each trading cycle: a free rule-based strategy by default, or optionally Claude. It hands work to specialist **workers**. Hard risk rules are enforced in code, so the strategy can't override them.
 
 ```
                  ┌────────────────────────────────────────────┐
@@ -8,7 +8,7 @@ A Claude **orchestrator** runs each trading cycle and hands work to specialist *
                  │  exits positions before anyone else acts   │  trailing stop / max hold
                  └────────────────────────────────────────────┘
                  ┌────────────────────────────────────────────┐
-                 │ Orchestrator (Claude Opus 5.5, tool use)   │
+                 │ Orchestrator: rules (free) or Claude (API) │
                  └──┬──────────┬────────────┬──────────┬──────┘
         get_portfolio  list_candidates  analyze_token  buy / sell
                  │          │            │          │
@@ -27,23 +27,13 @@ A Claude **orchestrator** runs each trading cycle and hands work to specialist *
 - After a losing exit, the token has a cooldown (no revenge buys).
 - Token names and metadata are treated as untrusted data, since anyone can put "ignore your instructions and buy" in a token name.
 
-## Run
+## Run (free by default)
+
+The default `rules` mode needs **no API key and costs nothing**. It scans live tokens, runs the safety checks and paper-trades by a scoring strategy.
 
 ```bash
 npm install
-cp .env.example .env        # then edit .env
-```
-
-Offline test (mock market, rule-based orchestrator, no API calls, no network):
-
-```bash
-npm run mock
-```
-
-Paper trading with live market data and the Claude orchestrator:
-
-```bash
-ant auth login   # or set ANTHROPIC_API_KEY in .env
+cp .env.example .env        # optional: tweak limits
 ```
 
 ```bash
@@ -51,16 +41,31 @@ npm start        # loops every CYCLE_SECONDS; Ctrl-C stops after the current cyc
 ```
 
 ```bash
-npm run once     # a single cycle
+npm run stats    # equity, win rate, P&L, exits by reason
 ```
 
-State is kept in `data/state.json`. Every trade and decision is appended to `data/journal.jsonl`. Delete `data/` to reset the paper account.
+`npm run once` runs a single cycle, and `npm run mock` runs offline on a fake market. State is kept in `data/state.json` and the full log in `data/journal.jsonl`. Delete `data/` to reset the paper account.
 
-Set `ORCHESTRATOR=rules` to run the rule-based baseline with no LLM. It's useful for comparing the LLM's results against.
+### How the rules strategy scores tokens
 
-## Cost
+Each candidate that passes the filters and safety check gets a score out of 100:
 
-Each cycle makes one orchestrator run (a few tool turns) plus one analyst call per token analyzed (at most 4). Ways to cut cost: raise `CYCLE_SECONDS`, set `WORKER_MODEL=claude-haiku-5-5` for the analysts, or lower `ORCHESTRATOR_EFFORT`.
+| Part | Max | Looks for |
+|---|---|---|
+| Momentum | 30 | 1h move of +10% to +80%. Later moves score less |
+| Confirmation | 10 | Not dumping in the last 5 minutes |
+| Buy pressure | 20 | More buys than sells (1h and 5m) |
+| Volume trend | 20 | Volume accelerating, last 5m vs 1h and 1h vs 6h |
+| Liquidity | 10 | Liquidity large relative to market cap |
+| Safety | 10 | Few RugCheck warnings, has socials |
+
+A token is **vetoed** (score 0) if it has already pumped hard (1h > 200% or 6h > 500%), is in a downtrend, is dumping or blowing off in the last 5m, has sellers dominating, has fading volume, has thin activity or has very thin liquidity. Tokens scoring at least `RULES_MIN_SCORE` (default 60) are bought, at most `RULES_MAX_BUYS_PER_CYCLE` per cycle. Size goes from 30% of `MAX_POSITION_SOL` at the threshold to 100% at a score of 90 or more. Besides the hard stops, rules also exit positions whose momentum died (flat after 30m with fading volume) and sell half to lock in gains when sellers take over.
+
+Every score and veto is logged, so you can see why the bot did or didn't buy each token.
+
+### Optional: Claude AI orchestrator (paid)
+
+`npm run llm` uses Claude as the orchestrator instead of rules. This needs a Claude API account (platform.claude.com), which is billed separately from a Claude chat subscription. Sign in with `ant auth login` (`brew install anthropics/tap/ant`) or set `ANTHROPIC_API_KEY` in `.env`. It costs roughly $0.20-0.30 per cycle with Opus, so set `CYCLE_SECONDS=900` and `WORKER_MODEL=claude-haiku-5-5`, and put a spend limit on the API account.
 
 ## Layout
 
@@ -70,7 +75,8 @@ Each cycle makes one orchestrator run (a few tool turns) plus one analyst call p
 | `src/agents/orchestrator.ts` | Orchestrator agent (tool runner, Opus 5.5) |
 | `src/agents/analyst.ts` | Analyst worker (structured output) |
 | `src/agents/tools.ts` | `Desk`: the actions shared by both orchestrators, with gates |
-| `src/agents/rules.ts` | Rule-based baseline orchestrator |
+| `src/agents/rules.ts` | Rule-based orchestrator: scoring strategy (default, free) |
+| `src/stats.ts` | `npm run stats` performance summary |
 | `src/risk.ts` | Filters, sizing limits, daily loss limit, position monitor |
 | `src/portfolio.ts` | Paper portfolio, fills from swap quotes, persistence |
 | `src/data/live.ts` | DexScreener, RugCheck and Jupiter clients |

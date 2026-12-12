@@ -7,8 +7,10 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "tsx src/index.ts",
     "once": "tsx src/index.ts --once",
-    "mock": "DATA_SOURCE=mock ORCHESTRATOR=rules tsx src/index.ts --once",
-    "typecheck": "tsc --noEmit"
+    "mock": "DATA_SOURCE=mock tsx src/index.ts --once",
+    "typecheck": "tsc --noEmit",
+    "stats": "tsx src/stats.ts",
+    "llm": "ORCHESTRATOR=llm tsx src/index.ts"
   },
   "keywords": [],
   "author": "",

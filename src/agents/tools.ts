@@ -46,6 +46,25 @@ export class Desk {
     return { scanned: all.length, candidates: [...this.candidates.values()].map(({ market: m, safety: s }) => summarize(m, s)), rejected: rejected.slice(0, 25) };
   }
 
+  logLine(s: string) {
+    this.log(s);
+  }
+
+  /** Open positions with fresh market data and P&L (by sell quote). */
+  async positionMarkets() {
+    const positions = this.portfolio.openPositions();
+    if (!positions.length) return [];
+    const [markets, vals] = await Promise.all([
+      this.market.getTokens(positions.map((p) => p.mint)).catch(() => [] as TokenMarket[]),
+      this.portfolio.valuePositions(),
+    ]);
+    return positions.map((pos) => ({
+      pos,
+      market: markets.find((m) => m.mint === pos.mint),
+      pnlPct: ((vals[pos.mint]?.valueSol ?? 0) / pos.costSol - 1) * 100,
+    }));
+  }
+
   /** Analyst worker. */
   async analyze(mint: string) {
     const c = this.candidates.get(mint);
