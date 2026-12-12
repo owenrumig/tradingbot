@@ -128,7 +128,12 @@ export class Portfolio {
       pos.tokenAmountRaw = (total - amount).toString();
       pos.costSol -= costPortion;
     }
-    const trade: Trade = { time: new Date().toISOString(), side: "sell", mint, symbol: pos.symbol, sol: solOut, tokenAmountRaw: amount.toString(), priceUsd, reason, pnlSol, by };
+    const trade: Trade = {
+      time: new Date().toISOString(), side: "sell", mint, symbol: pos.symbol, sol: solOut, tokenAmountRaw: amount.toString(), priceUsd, reason, pnlSol, by,
+      peakPct: Math.round(((pos.peakPriceUsd - pos.entryPriceUsd) / pos.entryPriceUsd) * 1000) / 10,
+      heldMinutes: Math.round((Date.now() - Date.parse(pos.openedAt)) / 6000) / 10,
+      entryPriceUsd: pos.entryPriceUsd,
+    };
     this.record(trade);
     return { trade, priceImpactPct: q.priceImpactPct };
   }

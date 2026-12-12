@@ -53,6 +53,10 @@ export interface Trade {
   priceUsd: number;
   reason: string;
   pnlSol?: number;
+  /** Sells only: best gain (%) seen while held, minutes held, entry price. For diagnosing exits. */
+  peakPct?: number;
+  heldMinutes?: number;
+  entryPriceUsd?: number;
   by: "orchestrator" | "monitor" | "rules";
 }
 

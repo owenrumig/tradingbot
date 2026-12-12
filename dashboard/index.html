@@ -495,7 +495,7 @@ function renderTrades(acct) {
       el("td", {}, el("div", { class: "sym", text: x.symbol }), solscan(x.mint)),
       el("td", { class: "num", text: usd(x.sol * solUsd) }),
       el("td", { class: "num" }, x.pnlSol == null ? el("span", { class: "muted", text: "–" }) : signed(x.pnlSol * solUsd, (n) => usd(Math.abs(n)))),
-      el("td", { class: "reason", text: x.reason }),
+      el("td", { class: "reason" }, x.reason, x.peakPct != null ? el("div", { text: `best gain while held: ${x.peakPct > 0 ? "+" : ""}${x.peakPct}% · held ${minutes(x.heldMinutes ?? 0)}` }) : null),
     ));
   }
 }

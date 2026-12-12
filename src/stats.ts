@@ -26,6 +26,15 @@ if (sells.length) {
   const avg = (xs: typeof sells) => (xs.length ? xs.reduce((a, t) => a + (t.pnlSol ?? 0), 0) / xs.length : 0);
   console.log(`  win rate          ${((wins.length / sells.length) * 100).toFixed(0)}% (${wins.length}W / ${losses.length}L)`);
   console.log(`  avg win / loss    ${f(avg(wins))} / ${f(avg(losses))} SOL`);
+  const withPeak = sells.filter((t) => t.peakPct !== undefined);
+  if (withPeak.length) {
+    const avgPeak = withPeak.reduce((a, t) => a + (t.peakPct ?? 0), 0) / withPeak.length;
+    const avgHeld = withPeak.reduce((a, t) => a + (t.heldMinutes ?? 0), 0) / withPeak.length;
+    const neverUp = withPeak.filter((t) => (t.peakPct ?? 0) < 5).length;
+    console.log(`  avg best gain     +${avgPeak.toFixed(1)}% while held (before exit)`);
+    console.log(`  never went +5%    ${neverUp} of ${withPeak.length} exits`);
+    console.log(`  avg hold          ${avgHeld.toFixed(0)} min`);
+  }
   const exitReasons = new Map<string, number>();
   for (const t of sells) {
     const k = t.reason.replace(/\s*\(.*$/, "");
