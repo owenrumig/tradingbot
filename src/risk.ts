@@ -36,7 +36,7 @@ export async function checkBuy(
   const maxExposure = (equity * config.maxPortfolioExposurePct) / 100;
   const existing = portfolio.state.positions[mint]?.costSol ?? 0;
 
-  let sol = Math.min(requestedSol, config.maxPositionSol - existing, maxExposure - exposure, portfolio.state.solBalance - 0.05);
+  let sol = Math.min(requestedSol, config.maxPositionSol - existing, maxExposure - exposure, portfolio.state.solBalance - 0.01);
   sol = Math.floor(sol * 1000) / 1000;
   if (sol < 0.01) return { ok: false, reason: "no room under position / exposure / balance limits" };
   return { ok: true, sol, note: sol < requestedSol ? `size clamped from ${requestedSol} to ${sol} SOL by risk limits` : undefined };

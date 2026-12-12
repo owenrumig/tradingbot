@@ -10,7 +10,8 @@
     "mock": "DATA_SOURCE=mock tsx src/index.ts --once",
     "typecheck": "tsc --noEmit",
     "stats": "tsx src/stats.ts",
-    "llm": "ORCHESTRATOR=llm tsx src/index.ts"
+    "llm": "ORCHESTRATOR=llm tsx src/index.ts",
+    "dashboard": "tsx src/dashboard.ts"
   },
   "keywords": [],
   "author": "",

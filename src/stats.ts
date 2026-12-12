@@ -5,7 +5,7 @@ import { Portfolio } from "./portfolio.js";
 
 /** Performance summary of the paper account: `npm run stats`. */
 const market = config.dataSource === "mock" ? new MockMarketData() : new LiveMarketData();
-const p = new Portfolio(market);
+const p = await Portfolio.open(market);
 const trades = p.state.trades;
 const sells = trades.filter((t) => t.side === "sell");
 const realized = sells.reduce((a, t) => a + (t.pnlSol ?? 0), 0);
@@ -14,8 +14,10 @@ const losses = sells.filter((t) => (t.pnlSol ?? 0) <= 0);
 const equity = await p.equitySol().catch(() => NaN);
 const f = (n: number) => (n >= 0 ? "+" : "") + n.toFixed(4);
 
-console.log(`Paper account (started with ${config.startingSol} SOL)`);
-console.log(`  equity now        ${Number.isNaN(equity) ? "unavailable (no market data)" : equity.toFixed(4) + " SOL (" + f(((equity - config.startingSol) / config.startingSol) * 100).slice(0, -2) + "%)"}`);
+const start = p.state.startingSol;
+const solUsd = await market.solPriceUsd();
+console.log(`Paper account (started ${p.state.startedAt.slice(0, 10)} with ${start} SOL${Number.isFinite(p.state.startingUsd) ? ` = $${p.state.startingUsd}` : ""})`);
+console.log(`  equity now        ${Number.isNaN(equity) ? "unavailable (no market data)" : `${equity.toFixed(4)} SOL ($${(equity * solUsd).toFixed(2)}), ${f(((equity - start) / start) * 100).slice(0, -2)}% in SOL`}`);
 console.log(`  cash              ${p.state.solBalance.toFixed(4)} SOL`);
 console.log(`  open positions    ${p.openPositions().length}`);
 console.log(`  buys / sells      ${trades.length - sells.length} / ${sells.length}`);

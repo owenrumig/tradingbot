@@ -44,6 +44,19 @@ npm start        # loops every CYCLE_SECONDS; Ctrl-C stops after the current cyc
 npm run stats    # equity, win rate, P&L, exits by reason
 ```
 
+The paper account opens with **$100 worth of SOL** at the live SOL price (`STARTING_USD`). Positions are sized as a percentage of the account (`MAX_POSITION_PCT`, default 10%, so about $10 at the start).
+
+### Dashboard
+
+`npm start` also serves a dashboard at **http://localhost:8787**. It shows:
+- account value in USD, total return, and trading return in SOL (which ignores SOL's own price moves)
+- an account-value chart against the $100 starting line, with 1H/6H/24H/7D/All ranges
+- open positions with live P&L
+- the latest scan: every candidate's score, with the veto or score breakdown explaining why it was or wasn't bought
+- all trades with their reasons, and the activity log
+
+It refreshes every 5 seconds, reads only the bot's own files in `data/`, and is reachable only from your own computer. `npm run dashboard` runs it on its own (for example while the bot runs in another terminal).
+
 `npm run once` runs a single cycle, and `npm run mock` runs offline on a fake market. State is kept in `data/state.json` and the full log in `data/journal.jsonl`. Delete `data/` to reset the paper account.
 
 ### How the rules strategy scores tokens
@@ -77,6 +90,7 @@ Every score and veto is logged, so you can see why the bot did or didn't buy eac
 | `src/agents/tools.ts` | `Desk`: the actions shared by both orchestrators, with gates |
 | `src/agents/rules.ts` | Rule-based orchestrator: scoring strategy (default, free) |
 | `src/stats.ts` | `npm run stats` performance summary |
+| `src/dashboard.ts`, `dashboard/index.html` | Local dashboard server and page |
 | `src/risk.ts` | Filters, sizing limits, daily loss limit, position monitor |
 | `src/portfolio.ts` | Paper portfolio, fills from swap quotes, persistence |
 | `src/data/live.ts` | DexScreener, RugCheck and Jupiter clients |

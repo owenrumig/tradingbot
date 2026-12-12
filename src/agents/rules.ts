@@ -86,10 +86,11 @@ export async function runRules(desk: Desk): Promise<string> {
   await desk.scan();
   const scored = [...desk.candidates.values()]
     .map(({ market, safety }) => ({ market, score: scoreToken(market, safety) }))
+    .map((x) => (desk.scores.set(x.market.mint, x.score), x))
     .sort((a, b) => b.score.total - a.score.total);
 
   for (const { market, score } of scored) {
-    const why = score.vetoes.length ? `veto: ${score.vetoes.join("; ")}` : JSON.stringify(score.parts);
+    const why = score.vetoes.length ? `veto: ${score.vetoes.join("; ")}` : formatParts(score.parts);
     notes.push(`${market.symbol}=${score.total}`);
     desk.logLine(`rules score ${market.symbol}: ${score.total} ${why}`);
   }
@@ -99,11 +100,19 @@ export async function runRules(desk: Desk): Promise<string> {
     // Size from 30% of max at the threshold up to 100% at a score of 90+.
     const t = clamp((score.total - config.rulesMinScore) / Math.max(90 - config.rulesMinScore, 1), 0, 1);
     const sol = Math.round(config.maxPositionSol * (0.3 + 0.7 * t) * 1000) / 1000;
-    await desk.buy(market.mint, sol, `rules: score ${score.total} ${JSON.stringify(score.parts)}`);
+    await desk.buy(market.mint, sol, `rules: score ${score.total}/100 (${formatParts(score.parts)})`);
   }
 
   const scores = notes.length ? `scores: ${notes.join(", ")}` : "no vetted candidates";
   return desk.actions.length ? `rules: ${desk.actions.join("; ")} | ${scores}` : `rules: no trades | ${scores}`;
+}
+
+const PART_NAMES: Record<string, string> = {
+  momentum: "momentum", confirmation: "confirmation", buyPressure: "buy pressure",
+  volumeTrend: "volume trend", liquidity: "liquidity", safety: "safety",
+};
+export function formatParts(parts: Record<string, number>) {
+  return Object.entries(parts).map(([k, v]) => `${PART_NAMES[k] ?? k} ${v}`).join(", ");
 }
 
 function ratio(buys: number, sells: number) {

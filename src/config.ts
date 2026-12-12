@@ -31,11 +31,14 @@ export const config = {
   maxToolIterations: num("MAX_TOOL_ITERATIONS", 15),
 
   // --- paper account ---
-  startingSol: num("STARTING_SOL", 10),
-  solPriceUsdFallback: num("SOL_PRICE_USD", 200),
+  startingUsd: num("STARTING_USD", 100), // converted to SOL at the live price when the account is created
+  solPriceUsdFallback: num("SOL_PRICE_USD", 150),
 
   // --- hard risk limits (enforced in code; the LLM cannot override) ---
-  maxPositionSol: num("MAX_POSITION_SOL", 0.5),
+  maxPositionPct: num("MAX_POSITION_PCT", 10), // of current equity
+  maxPositionSolCap: num("MAX_POSITION_SOL", Infinity), // optional absolute cap
+  /** Set each cycle from equity: min(equity * MAX_POSITION_PCT, MAX_POSITION_SOL). */
+  maxPositionSol: 0,
   maxOpenPositions: num("MAX_OPEN_POSITIONS", 5),
   maxPortfolioExposurePct: num("MAX_EXPOSURE_PCT", 50),
   dailyLossLimitPct: num("DAILY_LOSS_LIMIT_PCT", 15),
@@ -59,7 +62,10 @@ export const config = {
   rugcheckBase: str("RUGCHECK_BASE", "https://api.rugcheck.xyz"),
   jupiterBase: str("JUPITER_BASE", "https://lite-api.jup.ag"),
 
+  dashboardPort: num("DASHBOARD_PORT", 8787), // 0 disables the dashboard
   stateFile: str("STATE_FILE", "data/state.json"),
+  snapshotFile: str("SNAPSHOT_FILE", "data/snapshot.json"),
+  equityFile: str("EQUITY_FILE", "data/equity.jsonl"),
   journalFile: str("JOURNAL_FILE", "data/journal.jsonl"),
 };
 

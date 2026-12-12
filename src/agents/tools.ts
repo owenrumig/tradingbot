@@ -12,6 +12,10 @@ import { analyzeToken, type Analysis } from "./analyst.js";
 export class Desk {
   candidates = new Map<string, { market: TokenMarket; safety: SafetyReport }>();
   analyses = new Map<string, Analysis>();
+  /** Rules-strategy scores, keyed by mint (rules mode only). */
+  scores = new Map<string, { total: number; parts: Record<string, number>; vetoes: string[] }>();
+  scanned = 0;
+  rejected: string[] = [];
   actions: string[] = [];
 
   constructor(
@@ -42,6 +46,8 @@ export class Desk {
       if (!s.ok) { rejected.push(`${top[i].symbol}: ${s.reason}`); continue; }
       this.candidates.set(top[i].mint, { market: top[i], safety: s });
     }
+    this.scanned = all.length;
+    this.rejected = rejected;
     this.log(`scan: ${all.length} found, ${this.candidates.size} passed filters + safety`);
     return { scanned: all.length, candidates: [...this.candidates.values()].map(({ market: m, safety: s }) => summarize(m, s)), rejected: rejected.slice(0, 25) };
   }
@@ -63,6 +69,19 @@ export class Desk {
       market: markets.find((m) => m.mint === pos.mint),
       pnlPct: ((vals[pos.mint]?.valueSol ?? 0) / pos.costSol - 1) * 100,
     }));
+  }
+
+  /** What this cycle looked at, for the dashboard. */
+  scanReport() {
+    return {
+      scanned: this.scanned,
+      candidates: [...this.candidates.values()].map(({ market: m, safety: s }) => ({
+        ...summarize(m, s),
+        score: this.scores.get(m.mint) ?? null,
+        analysis: this.analyses.get(m.mint) ?? null,
+      })),
+      rejected: this.rejected.slice(0, 40),
+    };
   }
 
   /** Analyst worker. */

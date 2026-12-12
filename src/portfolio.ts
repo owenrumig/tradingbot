@@ -9,22 +9,37 @@ import type { PortfolioState, Position, Trade } from "./types.js";
  * impact and fees are reflected; only the on-chain transaction is simulated.
  */
 export class Portfolio {
-  state: PortfolioState;
+  private constructor(private market: MarketData, public state: PortfolioState) {}
 
-  constructor(private market: MarketData) {
-    this.state = this.load();
-  }
-
-  private load(): PortfolioState {
+  /** Load the saved paper account, or open a new one funded with STARTING_USD worth of SOL. */
+  static async open(market: MarketData): Promise<Portfolio> {
     if (fs.existsSync(config.stateFile)) {
-      return JSON.parse(fs.readFileSync(config.stateFile, "utf8")) as PortfolioState;
+      const state = JSON.parse(fs.readFileSync(config.stateFile, "utf8")) as PortfolioState;
+      // Accounts created before STARTING_USD existed: treat the first day's equity as the start.
+      state.startingSol ??= state.dayStart.equitySol;
+      state.startingUsd ??= NaN;
+      state.startedAt ??= state.trades[0]?.time ?? new Date().toISOString();
+      return new Portfolio(market, state);
     }
-    return {
-      solBalance: config.startingSol,
+    const solUsd = await market.solPriceUsd();
+    const startingSol = Math.floor((config.startingUsd / solUsd) * 1e6) / 1e6;
+    const p = new Portfolio(market, {
+      startingSol,
+      startingUsd: config.startingUsd,
+      startedAt: new Date().toISOString(),
+      solBalance: startingSol,
       positions: {},
       trades: [],
-      dayStart: { date: today(), equitySol: config.startingSol },
-    };
+      dayStart: { date: today(), equitySol: startingSol },
+    });
+    p.save();
+    return p;
+  }
+
+  /** Read the saved account without opening a new one (for stats / dashboard). */
+  static readState(): PortfolioState | null {
+    if (!fs.existsSync(config.stateFile)) return null;
+    return JSON.parse(fs.readFileSync(config.stateFile, "utf8")) as PortfolioState;
   }
 
   save() {
@@ -133,4 +148,13 @@ export class Portfolio {
 
 export function today() {
   return new Date().toISOString().slice(0, 10);
+}
+
+/** Write the latest view of the account for the dashboard, and append an equity point. */
+export function writeSnapshot(snapshot: object, equityPoint: { time: string; equitySol: number; solUsd: number }) {
+  fs.mkdirSync(path.dirname(config.snapshotFile), { recursive: true });
+  const tmp = `${config.snapshotFile}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(snapshot));
+  fs.renameSync(tmp, config.snapshotFile);
+  fs.appendFileSync(config.equityFile, JSON.stringify(equityPoint) + "\n");
 }

@@ -15,7 +15,7 @@ export const Analysis = z.object({
 });
 export type Analysis = z.infer<typeof Analysis>;
 
-const SYSTEM = `You are a Solana memecoin analyst working for a trading orchestrator.
+const system = () => `You are a Solana memecoin analyst working for a trading orchestrator.
 You get one token's market data and its contract-safety report, and return a verdict.
 
 How to judge:
@@ -35,7 +35,7 @@ export async function analyzeToken(token: TokenMarket, safety: SafetyReport): Pr
     betas: [FALLBACK_BETA],
     fallbacks: "default",
     output_config: { effort: config.workerEffort, format: betaZodOutputFormat(Analysis) },
-    system: SYSTEM,
+    system: system(),
     messages: [
       {
         role: "user",

@@ -57,6 +57,9 @@ export interface Trade {
 }
 
 export interface PortfolioState {
+  startingSol: number;
+  startingUsd: number;
+  startedAt: string;
   solBalance: number;
   positions: Record<string, Position>;
   trades: Trade[];
