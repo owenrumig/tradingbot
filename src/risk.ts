@@ -24,7 +24,8 @@ export async function checkBuy(
 ): Promise<{ ok: true; sol: number; note?: string } | { ok: false; reason: string }> {
   if (!(requestedSol > 0)) return { ok: false, reason: "size must be positive" };
 
-  if (await dailyLossLimitHit(portfolio)) return { ok: false, reason: "daily loss limit hit; buying paused until UTC midnight" };
+  const pause = await buyPause(portfolio);
+  if (pause) return { ok: false, reason: pause };
 
   const open = portfolio.openPositions();
   if (!portfolio.state.positions[mint] && open.length >= config.maxOpenPositions) {
@@ -40,6 +41,21 @@ export async function checkBuy(
   sol = Math.floor(sol * 1000) / 1000;
   if (sol < 0.01) return { ok: false, reason: "no room under position / exposure / balance limits" };
   return { ok: true, sol, note: sol < requestedSol ? `size clamped from ${requestedSol} to ${sol} SOL by risk limits` : undefined };
+}
+
+/** Why buying is paused right now, or null. */
+export async function buyPause(portfolio: Portfolio): Promise<string | null> {
+  if (await dailyLossLimitHit(portfolio)) return `daily loss limit (${config.dailyLossLimitPct}%) hit; buying resumes at UTC midnight`;
+  const sells = portfolio.state.trades.filter((t) => t.side === "sell");
+  let streak = 0;
+  for (let i = sells.length - 1; i >= 0 && (sells[i].pnlSol ?? 0) < 0; i--) streak++;
+  if (streak >= config.lossStreakLimit) {
+    const resume = Date.parse(sells[sells.length - 1].time) + config.lossStreakPauseMinutes * 60_000;
+    if (Date.now() < resume) {
+      return `${streak} losing trades in a row; buying paused until ${new Date(resume).toISOString().slice(11, 16)} UTC`;
+    }
+  }
+  return null;
 }
 
 export async function dailyLossLimitHit(portfolio: Portfolio): Promise<boolean> {

@@ -1,7 +1,7 @@
 import { config } from "../config.js";
 import type { MarketData } from "../data/market.js";
 import type { Portfolio } from "../portfolio.js";
-import { checkBuy, dailyLossLimitHit, inCooldown, passesMarketFilter } from "../risk.js";
+import { buyPause, checkBuy, inCooldown, passesMarketFilter } from "../risk.js";
 import type { SafetyReport, TokenMarket } from "../types.js";
 import { analyzeToken, type Analysis } from "./analyst.js";
 
@@ -15,6 +15,9 @@ export class Desk {
   /** Rules-strategy scores, keyed by mint (rules mode only). */
   scores = new Map<string, { total: number; parts: Record<string, number>; vetoes: string[] }>();
   scanned = 0;
+  /** Everything discovered this cycle, and safety verdicts for the ones checked (for npm run backtest). */
+  discovered: TokenMarket[] = [];
+  safetyOk = new Map<string, boolean>();
   rejected: string[] = [];
   actions: string[] = [];
 
@@ -28,6 +31,7 @@ export class Desk {
   /** Scout + safety workers: discover, filter, and safety-check candidates. */
   async scan() {
     const all = await this.market.discoverCandidates();
+    this.discovered = all;
     const rejected: string[] = [];
     const passing: TokenMarket[] = [];
     for (const t of all) {
@@ -43,6 +47,7 @@ export class Desk {
     const safeties = await Promise.all(top.map((t) => this.market.safety(t.mint)));
     for (let i = 0; i < top.length; i++) {
       const s = safeties[i];
+      this.safetyOk.set(top[i].mint, s.ok);
       if (!s.ok) { rejected.push(`${top[i].symbol}: ${s.reason}`); continue; }
       this.candidates.set(top[i].mint, { market: top[i], safety: s });
     }
@@ -105,7 +110,7 @@ export class Desk {
       sol_balance: round(this.portfolio.state.solBalance),
       equity_sol: round(equity),
       day_pnl_pct: round(((equity - start) / start) * 100, 2),
-      buying_paused: await dailyLossLimitHit(this.portfolio),
+      buying_paused: await buyPause(this.portfolio),
       limits: {
         max_position_sol: config.maxPositionSol, max_open_positions: config.maxOpenPositions,
         max_exposure_pct: config.maxPortfolioExposurePct, stop_loss_pct: config.stopLossPct,

@@ -9,7 +9,8 @@ import { runRules } from "./agents/rules.js";
 import { Desk } from "./agents/tools.js";
 import { startDashboard } from "./dashboard.js";
 import { Portfolio, writeSnapshot } from "./portfolio.js";
-import { dailyLossLimitHit, runMonitor } from "./risk.js";
+import { buyPause, runMonitor } from "./risk.js";
+import { recordMarket } from "./recorder.js";
 
 function log(s: string) {
   const line = `[${new Date().toISOString()}] ${s}`;
@@ -35,6 +36,7 @@ async function cycle(market: MarketData, portfolio: Portfolio) {
   const desk = new Desk(market, portfolio, log, config.orchestrator === "llm" ? "orchestrator" : "rules");
   const summary = config.orchestrator === "llm" ? await runOrchestrator(desk, log) : await runRules(desk);
   log(`summary: ${summary}`);
+  if (config.recordMarket === "on") await recordMarket(desk, market).catch((err) => log(`recorder error: ${String(err)}`));
 
   // 3. Snapshot for the dashboard.
   const [vals, solUsd] = await Promise.all([portfolio.valuePositions(), market.solPriceUsd()]);
@@ -53,7 +55,7 @@ async function cycle(market: MarketData, portfolio: Portfolio) {
       startingUsd: portfolio.state.startingUsd,
       startedAt: portfolio.state.startedAt,
       dayStartEquitySol: portfolio.state.dayStart.equitySol,
-      buyingPaused: await dailyLossLimitHit(portfolio),
+      buyingPaused: await buyPause(portfolio),
       limits: {
         maxPositionSol: config.maxPositionSol, maxPositionPct: config.maxPositionPct, maxOpenPositions: config.maxOpenPositions,
         maxExposurePct: config.maxPortfolioExposurePct, dailyLossLimitPct: config.dailyLossLimitPct, stopLossPct: config.stopLossPct,
@@ -101,8 +103,16 @@ async function main() {
     }
     if (once || stopping) break;
     const wait = Math.max(5_000, config.cycleSeconds * 1000 - (Date.now() - started));
-    // Sleep in short steps so Ctrl-C is responsive.
-    for (let t = 0; t < wait && !stopping; t += 500) await new Promise((r) => setTimeout(r, 500));
+    // Between cycles: sleep in short steps (so Ctrl-C is responsive) and re-check open
+    // positions against the stops every MONITOR_SECONDS, so fast crashes are caught sooner.
+    let nextMonitor = Date.now() + config.monitorSeconds * 1000;
+    for (const end = Date.now() + wait; Date.now() < end && !stopping; ) {
+      await new Promise((r) => setTimeout(r, 500));
+      if (Date.now() >= nextMonitor && portfolio.openPositions().length) {
+        try { await runMonitor(portfolio, market, log); } catch (err) { log(`monitor error: ${String(err)}`); }
+        nextMonitor = Date.now() + config.monitorSeconds * 1000;
+      }
+    }
   } while (!stopping);
   dashboard?.close();
 }

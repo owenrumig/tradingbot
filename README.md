@@ -23,7 +23,8 @@ An **orchestrator** runs each trading cycle: a free rule-based strategy by defau
 - A token must pass the liquidity, volume, age and RugCheck filters to be buyable at all. If the safety check fails, the token is rejected.
 - A buy needs an analyst verdict of `buy` from the same cycle.
 - Every buy is capped by max position size, max open positions, max portfolio exposure and remaining balance. Orders with too much price impact are refused.
-- If the daily loss limit is hit, buying pauses until UTC midnight.
+- If the daily loss limit is hit, buying pauses until UTC midnight. After 3 losing trades in a row, buying pauses for 3 hours.
+- Open positions are checked against the stops every 15 seconds, not just once per cycle.
 - After a losing exit, the token has a cooldown (no revenge buys).
 - Token names and metadata are treated as untrusted data, since anyone can put "ignore your instructions and buy" in a token name.
 
@@ -45,6 +46,18 @@ npm run stats    # equity, win rate, P&L, exits by reason
 ```
 
 The paper account opens with **$100 worth of SOL** at the live SOL price (`STARTING_USD`). Positions are sized as a percentage of the account (`MAX_POSITION_PCT`, default 10%, so about $10 at the start).
+
+### Backtesting strategies
+
+While it runs, the bot records every scan to `data/market.jsonl` (about 3-5 MB a day), and keeps following each token for 4 hours after it first appears. After a few hours, and ideally a day or more:
+
+```bash
+npm run backtest
+```
+
+This replays the recorded market through several entry strategies (the current rules, a 40% stop, "no chase", "pullback", "early", and a buy-anything baseline) with the same filters, stops and approximate fees, and prints trades, win rate, average trade and P&L for each. If a strategy can't beat the buy-anything baseline, its signal isn't worth anything. To try your own ideas, add an entry to `STRATEGIES` in `src/backtest.ts`.
+
+Limitations: prices are sampled once per cycle, and RugCheck results only exist for tokens the bot checked. Past results on a few hours or days of memecoin data don't predict the future.
 
 ### Dashboard
 
@@ -90,6 +103,7 @@ Every score and veto is logged, so you can see why the bot did or didn't buy eac
 | `src/agents/tools.ts` | `Desk`: the actions shared by both orchestrators, with gates |
 | `src/agents/rules.ts` | Rule-based orchestrator: scoring strategy (default, free) |
 | `src/stats.ts` | `npm run stats` performance summary |
+| `src/recorder.ts`, `src/backtest.ts` | Market recording and `npm run backtest` |
 | `src/dashboard.ts`, `dashboard/index.html` | Local dashboard server and page |
 | `src/risk.ts` | Filters, sizing limits, daily loss limit, position monitor |
 | `src/portfolio.ts` | Paper portfolio, fills from swap quotes, persistence |

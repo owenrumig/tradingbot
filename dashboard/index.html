@@ -268,7 +268,7 @@ function render(d) {
   // Banner
   const banner = $("banner");
   banner.hidden = !(snap && snap.buyingPaused);
-  if (snap && snap.buyingPaused) banner.replaceChildren(el("strong", { text: "⚠ Buying paused: " }), `daily loss limit (${snap.limits.dailyLossLimitPct}%) hit. Resumes at UTC midnight.`);
+  if (snap && snap.buyingPaused) banner.replaceChildren(el("strong", { text: "⚠ Buying paused: " }), typeof snap.buyingPaused === "string" ? snap.buyingPaused : "daily loss limit hit.");
 
   renderTiles(d);
   renderChart(d);

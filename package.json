@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "stats": "tsx src/stats.ts",
     "llm": "ORCHESTRATOR=llm tsx src/index.ts",
-    "dashboard": "tsx src/dashboard.ts"
+    "dashboard": "tsx src/dashboard.ts",
+    "backtest": "tsx src/backtest.ts"
   },
   "keywords": [],
   "author": "",

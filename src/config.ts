@@ -46,6 +46,10 @@ export const config = {
   takeProfitPct: num("TAKE_PROFIT_PCT", 100),
   trailingStopPct: num("TRAILING_STOP_PCT", 30),
   maxHoldMinutes: num("MAX_HOLD_MINUTES", 240),
+  monitorSeconds: num("MONITOR_SECONDS", 15), // how often open positions are checked against the stops
+  lossStreakLimit: num("LOSS_STREAK_LIMIT", 3), // consecutive losing exits before buying pauses
+  lossStreakPauseMinutes: num("LOSS_STREAK_PAUSE_MINUTES", 180),
+  recordMarket: str<"on" | "off">("RECORD_MARKET", "on"), // save every scan for npm run backtest
   slippageBps: num("SLIPPAGE_BPS", 300),
   maxPriceImpactPct: num("MAX_PRICE_IMPACT_PCT", 3),
 
@@ -66,6 +70,7 @@ export const config = {
   stateFile: str("STATE_FILE", "data/state.json"),
   snapshotFile: str("SNAPSHOT_FILE", "data/snapshot.json"),
   equityFile: str("EQUITY_FILE", "data/equity.jsonl"),
+  marketFile: str("MARKET_FILE", "data/market.jsonl"),
   journalFile: str("JOURNAL_FILE", "data/journal.jsonl"),
 };
 
